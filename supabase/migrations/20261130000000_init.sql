@@ -35,13 +35,15 @@ create table public.api_keys (
   prefix text not null,
   key_hash text not null unique,
   scopes text[] not null default '{}',
-  created_by uuid not null default auth.uid() references auth.users (id) on delete set null,
+  -- nullable: set null when the creator's account is deleted, the key itself outlives them
+  created_by uuid default auth.uid() references auth.users (id) on delete set null,
   created_at timestamptz not null default now(),
   last_used_at timestamptz,
   expires_at timestamptz,
   revoked_at timestamptz
 );
 create index api_keys_workspace_idx on public.api_keys (workspace_id, created_at desc);
+create index api_keys_created_by_idx on public.api_keys (created_by);
 
 -- ───────────────────────── request logs ─────────────────────────
 create table public.request_logs (
@@ -103,6 +105,64 @@ create table public.usage_daily (
   primary key (workspace_id, day)
 );
 
+-- ───────────────────────── private helper ─────────────────────────
+-- The members INSERT policy must ask "did this user create that workspace?". Querying
+-- public.workspaces from a workspace_members policy closes a loop (workspaces' SELECT policy reads
+-- workspace_members) and Postgres rejects it as infinite recursion. This SECURITY DEFINER helper
+-- breaks the loop. It lives in a schema the Data API does not expose, returns only a boolean,
+-- checks auth.uid() itself, and is not executable by anon.
+create schema if not exists private;
+revoke all on schema private from public, anon;
+grant usage on schema private to authenticated;
+
+create function private.is_workspace_creator(ws uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1 from public.workspaces w where w.id = ws and w.created_by = (select auth.uid())
+  );
+$$;
+revoke execute on function private.is_workspace_creator(uuid) from public, anon;
+grant execute on function private.is_workspace_creator(uuid) to authenticated;
+
+-- Same loop, one level closer: any policy on workspace_members that subqueries workspace_members
+-- is also recursive. Role checks for member management therefore go through this helper.
+create function private.is_workspace_owner(ws uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1 from public.workspace_members m
+    where m.workspace_id = ws and m.user_id = (select auth.uid()) and m.role = 'owner'
+  );
+$$;
+revoke execute on function private.is_workspace_owner(uuid) from public, anon;
+grant execute on function private.is_workspace_owner(uuid) to authenticated;
+
+-- Members must be able to see their teammates (a team page needs it, and UPDATE/DELETE need the
+-- target row to be visible). Again via a helper, never a self-referencing policy.
+create function private.is_workspace_member(ws uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1 from public.workspace_members m
+    where m.workspace_id = ws and m.user_id = (select auth.uid())
+  );
+$$;
+revoke execute on function private.is_workspace_member(uuid) from public, anon;
+grant execute on function private.is_workspace_member(uuid) to authenticated;
+
 -- ───────────────────────── row level security ─────────────────────────
 alter table public.workspaces enable row level security;
 alter table public.workspace_members enable row level security;
@@ -126,23 +186,19 @@ create policy "admins update workspace" on public.workspaces for update to authe
 create policy "owners delete workspace" on public.workspaces for delete to authenticated
   using (id in (select workspace_id from public.workspace_members where user_id = (select auth.uid()) and role = 'owner'));
 
--- members: each user sees only their own rows. That keeps this table's SELECT policy free of
--- self-reference, so the other policies can safely subquery it without recursion.
-create policy "read own memberships" on public.workspace_members for select to authenticated
-  using (user_id = (select auth.uid()));
+-- members: you see everyone in the workspaces you belong to, nobody else.
+create policy "read teammates" on public.workspace_members for select to authenticated
+  using ((select private.is_workspace_member(workspace_id)));
 create policy "creator bootstraps themselves as owner, owners add people" on public.workspace_members for insert to authenticated
   with check (
-    (
-      user_id = (select auth.uid()) and role = 'owner'
-      and exists (select 1 from public.workspaces w where w.id = workspace_id and w.created_by = (select auth.uid()))
-    )
-    or workspace_id in (select workspace_id from public.workspace_members where user_id = (select auth.uid()) and role = 'owner')
+    (user_id = (select auth.uid()) and role = 'owner' and (select private.is_workspace_creator(workspace_id)))
+    or (select private.is_workspace_owner(workspace_id))
   );
 create policy "owners change roles" on public.workspace_members for update to authenticated
-  using (workspace_id in (select workspace_id from public.workspace_members where user_id = (select auth.uid()) and role = 'owner'))
-  with check (workspace_id in (select workspace_id from public.workspace_members where user_id = (select auth.uid()) and role = 'owner'));
+  using ((select private.is_workspace_owner(workspace_id)))
+  with check ((select private.is_workspace_owner(workspace_id)));
 create policy "owners remove people" on public.workspace_members for delete to authenticated
-  using (workspace_id in (select workspace_id from public.workspace_members where user_id = (select auth.uid()) and role = 'owner'));
+  using ((select private.is_workspace_owner(workspace_id)));
 
 -- api keys: no delete policy on purpose. Keys are revoked, never erased, so logs keep their history.
 create policy "members read keys" on public.api_keys for select to authenticated

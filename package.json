@@ -12,7 +12,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
-    "db:seed": "tsx --env-file=.env.local scripts/seed.ts"
+    "db:seed": "tsx --env-file=.env.local scripts/seed.ts",
+    "db:test-rls": "tsx --env-file=.env.local scripts/rls-check.ts"
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.9",

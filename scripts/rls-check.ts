@@ -1,0 +1,141 @@
+/**
+ * Attacks the live policies as real signed-in users. Fails loudly if any boundary leaks.
+ * Usage: pnpm db:test-rls   (run after `pnpm db:seed`)
+ */
+import { createClient } from "@supabase/supabase-js";
+import { API_KEY_COLUMNS, type Database } from "../src/lib/supabase/types";
+
+const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
+const anon = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!;
+const secret = process.env.SUPABASE_SECRET_KEY!;
+const demoEmail = process.env.DEMO_EMAIL!;
+const demoPassword = process.env.DEMO_PASSWORD!;
+
+const opts = { auth: { persistSession: false, autoRefreshToken: false } };
+const admin = createClient<Database>(url, secret, opts);
+
+let failed = 0;
+function expect(label: string, ok: boolean, detail = "") {
+  console.log(`${ok ? "PASS" : "FAIL"}  ${label}${ok ? "" : `  ${detail}`}`);
+  if (!ok) failed++;
+}
+
+/** A genuine RLS/privilege denial (42501). Any other error, such as a recursion bug, must NOT count as a pass. */
+const denied = (e: { code?: string } | null | undefined) => e?.code === "42501";
+
+async function signedIn(email: string, password: string) {
+  const c = createClient<Database>(url, anon, opts);
+  const { error } = await c.auth.signInWithPassword({ email, password });
+  if (error) throw new Error(`sign in ${email}: ${error.message}`);
+  return c;
+}
+
+async function main() {
+  const outsiderEmail = `outsider+${Date.now()}@conduit.test`;
+  const viewerEmail = `viewer+${Date.now()}@conduit.test`;
+  const pw = `Test-${Math.random().toString(36).slice(2)}-9`;
+  const mk = async (email: string) => {
+    const r = await admin.auth.admin.createUser({ email, password: pw, email_confirm: true });
+    if (r.error) throw r.error;
+    return r.data.user.id;
+  };
+  const outsiderId = await mk(outsiderEmail);
+  const viewerId = await mk(viewerEmail);
+
+  try {
+    const { data: acme } = await admin.from("workspaces").select("id").eq("slug", "acme").single();
+    if (!acme) throw new Error("run pnpm db:seed first");
+    await admin.from("workspace_members").insert({ workspace_id: acme.id, user_id: viewerId, role: "viewer" });
+
+    const owner = await signedIn(demoEmail, demoPassword);
+    const outsider = await signedIn(outsiderEmail, pw);
+    const viewer = await signedIn(viewerEmail, pw);
+
+    // ── anonymous
+    const anonymous = createClient<Database>(url, anon, opts);
+    const a = await anonymous.from("workspaces").select("id");
+    expect("anon cannot read workspaces", !!a.error || (a.data ?? []).length === 0, JSON.stringify(a.data));
+
+    // ── owner (demo user)
+    const ws = await owner.from("workspaces").select("slug");
+    expect("owner sees their 3 workspaces", ws.data?.length === 3, JSON.stringify(ws));
+    const keys = await owner.from("api_keys").select(API_KEY_COLUMNS).eq("workspace_id", acme.id);
+    expect("owner reads key list via allowed columns", (keys.data?.length ?? 0) === 5, keys.error?.message);
+    const hash = await owner.from("api_keys").select("key_hash").eq("workspace_id", acme.id);
+    expect("owner CANNOT select key_hash (column grant)", denied(hash.error), JSON.stringify(hash.data?.slice(0, 1)));
+    const star = await owner.from("api_keys").select("*").limit(1);
+    expect("select * on api_keys is refused", denied(star.error));
+    const secretCol = await owner.from("webhook_endpoints").select("secret").limit(1);
+    expect("owner CANNOT select webhook secret", denied(secretCol.error));
+    const logsIns = await owner.from("request_logs").insert({
+      workspace_id: acme.id, api_key_id: null, method: "GET", path: "/forged", status: 200, latency_ms: 1,
+      ip: null, user_agent: null, request_headers: {}, request_body: null, response_body: null,
+    });
+    expect("owner CANNOT forge request logs", denied(logsIns.error));
+    const del = await owner.from("api_keys").delete().eq("workspace_id", acme.id).select("id");
+    expect("nobody can delete api keys (revoke only)", denied(del.error));
+    const created = await owner.from("api_keys").insert({
+      workspace_id: acme.id, name: "rls-test", environment: "test", prefix: "sk_test_xxxx", key_hash: `h-${Date.now()}`,
+    }).select("id, created_by").single();
+    expect("owner can create a key and created_by defaults to them", !!created.data?.id && !!created.data.created_by, created.error?.message);
+    const spoof = await owner.from("api_keys").insert({
+      workspace_id: acme.id, name: "spoof", environment: "test", prefix: "sk_test_yyyy", key_hash: `h2-${Date.now()}`, created_by: outsiderId,
+    });
+    expect("owner CANNOT attribute a key to someone else", denied(spoof.error));
+    const rpc = await owner.rpc("create_workspace", { p_name: "RLS Scratch", p_slug: `rls-scratch-${Date.now() % 100000}` });
+    expect("create_workspace() makes caller the owner", !rpc.error && !!rpc.data, rpc.error?.message);
+    if (rpc.data) await admin.from("workspaces").delete().eq("id", rpc.data.id);
+
+    // ── member management: owners can, others cannot (these exercise the UPDATE/DELETE/INSERT policies)
+    const addOwnerOk = await owner.from("workspace_members").insert({ workspace_id: acme.id, user_id: outsiderId, role: "member" });
+    expect("owner CAN add a member", !addOwnerOk.error, JSON.stringify(addOwnerOk.error));
+    const promote = await owner.from("workspace_members").update({ role: "admin" }).eq("workspace_id", acme.id).eq("user_id", outsiderId).select("role");
+    expect("owner CAN change a member's role", promote.data?.[0]?.role === "admin", JSON.stringify(promote.error));
+    const selfPromote = await outsider.from("workspace_members").update({ role: "owner" }).eq("workspace_id", acme.id).eq("user_id", outsiderId).select("role");
+    expect("admin CANNOT promote themselves to owner", (selfPromote.data ?? []).length === 0, JSON.stringify(selfPromote));
+    const removeOk = await owner.from("workspace_members").delete().eq("workspace_id", acme.id).eq("user_id", outsiderId).select("user_id");
+    expect("owner CAN remove a member", removeOk.data?.length === 1, JSON.stringify(removeOk.error));
+
+    // ── outsider: no membership anywhere
+    const o1 = await outsider.from("workspaces").select("id");
+    expect("outsider sees 0 workspaces", (o1.data ?? []).length === 0, JSON.stringify(o1.data));
+    for (const t of ["request_logs", "usage_daily", "webhook_deliveries"] as const) {
+      const r = await outsider.from(t).select("workspace_id").limit(5);
+      expect(`outsider reads 0 rows from ${t}`, (r.data ?? []).length === 0, JSON.stringify(r.data));
+    }
+    const ok = await outsider.from("api_keys").select("id").eq("workspace_id", acme.id);
+    expect("outsider sees 0 keys in acme", (ok.data ?? []).length === 0);
+    const oins = await outsider.from("api_keys").insert({
+      workspace_id: acme.id, name: "intruder", environment: "live", prefix: "sk_live_zzzz", key_hash: `h3-${Date.now()}`,
+    });
+    expect("outsider CANNOT create a key in acme", denied(oins.error));
+    const join = await outsider.from("workspace_members").insert({ workspace_id: acme.id, user_id: outsiderId, role: "owner" });
+    expect("outsider CANNOT add themselves to acme as owner", denied(join.error), JSON.stringify(join.error));
+    const upd = await outsider.from("api_keys").update({ name: "pwned" }).eq("workspace_id", acme.id).select("id");
+    expect("outsider update affects 0 rows", (upd.data ?? []).length === 0);
+
+    // ── viewer: can read, cannot write
+    const v1 = await viewer.from("api_keys").select("id").eq("workspace_id", acme.id);
+    expect("viewer can read acme keys", (v1.data ?? []).length >= 5);
+    const v2 = await viewer.from("api_keys").insert({
+      workspace_id: acme.id, name: "viewer-key", environment: "test", prefix: "sk_test_vvvv", key_hash: `h4-${Date.now()}`,
+    });
+    expect("viewer CANNOT create keys", denied(v2.error));
+    const v3 = await viewer.from("api_keys").update({ revoked_at: new Date().toISOString() }).eq("workspace_id", acme.id).select("id");
+    expect("viewer CANNOT revoke keys", (v3.data ?? []).length === 0);
+    const v4 = await viewer.from("webhook_endpoints").delete().eq("workspace_id", acme.id).select("id");
+    expect("viewer CANNOT delete webhook endpoints", (v4.data ?? []).length === 0);
+  } finally {
+    await admin.from("api_keys").delete().in("name", ["rls-test"]);
+    await admin.auth.admin.deleteUser(outsiderId);
+    await admin.auth.admin.deleteUser(viewerId);
+  }
+
+  console.log(failed ? `\n${failed} check(s) FAILED` : "\nAll RLS checks passed");
+  process.exit(failed ? 1 : 0);
+}
+
+main().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});

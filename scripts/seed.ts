@@ -105,6 +105,7 @@ async function main() {
             const raw = `sk_${environment}_${randomBytes(24).toString("base64url")}`;
             return {
               workspace_id: ws.id,
+              created_by: userId,
               name,
               environment,
               prefix: raw.slice(0, 12),
@@ -166,8 +167,8 @@ async function main() {
       await db
         .from("webhook_endpoints")
         .insert([
-          { workspace_id: ws.id, url: "https://hooks.acme-shop.dev/stripe", description: "Order fulfilment", events: ["charge.succeeded", "charge.failed"], secret: `whsec_${randomBytes(18).toString("hex")}`, secret_last4: id().slice(0, 4) },
-          { workspace_id: ws.id, url: "https://ops.example.com/conduit", description: "Ops alerts", events: ["key.rotated", "payout.failed"], secret: `whsec_${randomBytes(18).toString("hex")}`, secret_last4: id().slice(0, 4) },
+          { workspace_id: ws.id, url: "https://hooks.acme-shop.dev/stripe", description: "Order fulfilment", events: ["charge.succeeded", "charge.failed"], enabled: true, secret: `whsec_${randomBytes(18).toString("hex")}`, secret_last4: id().slice(0, 4) },
+          { workspace_id: ws.id, url: "https://ops.example.com/conduit", description: "Ops alerts", events: ["key.rotated", "payout.failed"], enabled: true, secret: `whsec_${randomBytes(18).toString("hex")}`, secret_last4: id().slice(0, 4) },
           { workspace_id: ws.id, url: "https://staging.example.com/hooks", description: "Staging mirror", events: ["charge.succeeded"], enabled: false, secret: `whsec_${randomBytes(18).toString("hex")}`, secret_last4: id().slice(0, 4) },
         ])
         .select("id, events"),

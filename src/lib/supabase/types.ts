@@ -77,7 +77,7 @@ export type Database = {
       workspace_members: Table<WorkspaceMember, Pick<WorkspaceMember, "workspace_id" | "user_id" | "role">>;
       api_keys: Table<
         ApiKey & { key_hash: string },
-        Pick<ApiKey, "workspace_id" | "name" | "environment" | "prefix"> & { key_hash: string } & Partial<Pick<ApiKey, "scopes" | "expires_at">>,
+        Pick<ApiKey, "workspace_id" | "name" | "environment" | "prefix"> & { key_hash: string } & Partial<Pick<ApiKey, "scopes" | "expires_at" | "created_by">>,
         Partial<Pick<ApiKey, "name" | "scopes" | "expires_at" | "revoked_at">>
       >;
       request_logs: Table<RequestLog, Omit<RequestLog, "id" | "created_at"> & Partial<Pick<RequestLog, "created_at">>>;
