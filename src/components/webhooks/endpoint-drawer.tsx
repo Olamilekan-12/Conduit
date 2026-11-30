@@ -38,7 +38,7 @@ function DeliveryItem({ d, canManage, replaying, onReplay }: { d: WebhookDeliver
             {timeAgo(d.created_at)}
           </time>
         </summary>
-        <div className="mb-3 ml-5 grid gap-3 text-[13px]">
+        <div className="mb-3 ml-5 grid grid-cols-[minmax(0,1fr)] gap-3 text-[13px]">
           <dl className="grid grid-cols-[6rem_1fr] gap-y-1.5">
             <dt className="text-fg-subtle">Attempt</dt>
             <dd>{d.attempt}</dd>

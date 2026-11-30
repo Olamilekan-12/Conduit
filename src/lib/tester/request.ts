@@ -62,3 +62,26 @@ export type SavedRequestInput = z.infer<typeof savedRequestSchema>;
 export const withoutSecrets = (headers: HeaderPair[]) => headers.filter((h) => h.key.trim() && !isSecretHeader(h.key));
 
 export const formatBytes = (n: number) => (n < 1024 ? `${n} B` : n < 1024 * 1024 ? `${(n / 1024).toFixed(1)} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`);
+
+export type TryRequest = { method: HttpMethod; path: string; body: string };
+
+/** Deep link into the tester, used by the docs' "Try it" buttons. */
+export const tryUrl = (r: TryRequest) => {
+  const q = new URLSearchParams({ m: r.method, p: r.path });
+  if (r.body.trim()) q.set("b", r.body);
+  return `/tester?${q.toString()}`;
+};
+
+/**
+ * Reads a "Try it" link back into a request. The URL is attacker-controllable (anyone can send you a link),
+ * so every field is validated and nothing is ever sent automatically: it only fills the form.
+ */
+export function parseTryParams(sp: Record<string, string | string[] | undefined>): TryRequest | null {
+  const one = (k: string) => (Array.isArray(sp[k]) ? (sp[k] as string[])[0] : (sp[k] as string | undefined));
+  const method = one("m")?.toUpperCase();
+  const path = one("p");
+  if (!method || !path || !(METHODS as string[]).includes(method)) return null;
+  if (!resolvePath(path).ok || path.length > 1024) return null;
+  const body = one("b") ?? "";
+  return { method: method as HttpMethod, path: path.trim(), body: hasBody(method as HttpMethod) ? body.slice(0, 4000) : "" };
+}

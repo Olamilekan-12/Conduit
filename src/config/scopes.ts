@@ -1,4 +1,5 @@
 export const RESOURCES = [
+  { id: "balance", label: "Balance", hint: "Available and pending funds" },
   { id: "charges", label: "Charges", hint: "Create and capture payments" },
   { id: "customers", label: "Customers", hint: "Profiles and saved methods" },
   { id: "invoices", label: "Invoices", hint: "Billing documents" },

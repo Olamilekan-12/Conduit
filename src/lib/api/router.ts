@@ -47,6 +47,9 @@ const invoice = (n: number, live: boolean) => ({ id: `in_${hash(`in${n}`)}`, obj
 const event = (n: number, live: boolean) => ({ id: `evt_${hash(`ev${n}`)}`, object: "event", type: ["charge.succeeded", "invoice.paid", "customer.created", "payout.paid"][n % 4], created: NOW() - 1800 * (n + 1), livemode: live });
 const list = <T,>(data: T[]) => ({ object: "list", data, has_more: false });
 
+/** Real ids from the stable seed data, so documentation can quote requests that actually resolve. */
+export const SAMPLE_IDS = { charge: charge(0, false).id, customer: customer(0, false).id } as const;
+
 function parseJson(body: string): { ok: true; value: Record<string, unknown> } | { ok: false } {
   if (!body.trim()) return { ok: true, value: {} };
   try {

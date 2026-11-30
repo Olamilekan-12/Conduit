@@ -90,9 +90,9 @@ async function main() {
 
     // 3. keys: the secret is random and discarded, only its hash is stored
     const keyDefs = [
-      ["Production backend", "live", ["charges:write", "customers:read", "events:read"]],
+      ["Production backend", "live", ["balance:read", "charges:write", "customers:read", "events:read"]],
       ["Checkout widget", "live", ["charges:write"]],
-      ["Analytics export", "live", ["events:read", "invoices:read"]],
+      ["Analytics export", "live", ["balance:read", "events:read", "invoices:read"]],
       ["Staging", "test", ["charges:write", "customers:write", "events:read"]],
       ["Old mobile app", "live", ["charges:write"]],
     ] as const;

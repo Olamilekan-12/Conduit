@@ -1,5 +1,5 @@
 import { formatJson, jsonProblem, tokenizeJson } from "./json";
-import { buildHeaders, formatBytes, hasBody, isSecretHeader, resolvePath, savedRequestSchema, toCurl, withoutSecrets, type HeaderRow } from "./request";
+import { buildHeaders, formatBytes, hasBody, isSecretHeader, parseTryParams, resolvePath, savedRequestSchema, toCurl, tryUrl, withoutSecrets, type HeaderRow } from "./request";
 import { MAX_HISTORY, parseHistory, pushHistory, type HistoryEntry } from "./history";
 import { EXAMPLES } from "@/config/examples";
 
@@ -167,5 +167,33 @@ describe("helpers and examples", () => {
       if (ex.body) expect(jsonProblem(ex.body)).toBeNull();
     }
     expect(new Set(EXAMPLES.map((x) => x.id)).size).toBe(EXAMPLES.length);
+  });
+});
+
+describe('"Try it" deep links', () => {
+  const parse = (url: string) => parseTryParams(Object.fromEntries(new URL(url, "http://x").searchParams));
+  it("round-trips a request, including a JSON body with awkward characters", () => {
+    const req = { method: "POST" as const, path: "/charges?x=1&y=2", body: '{"description":"a & b = c","n":1}' };
+    expect(parse(tryUrl(req))).toEqual(req);
+  });
+  it("omits the body param for bodiless requests and drops a body smuggled onto a GET", () => {
+    expect(tryUrl({ method: "GET", path: "/balance", body: "" })).toBe("/tester?m=GET&p=%2Fbalance");
+    expect(parse("/tester?m=GET&p=/balance&b=%7B%7D")).toEqual({ method: "GET", path: "/balance", body: "" });
+  });
+  it.each([
+    ["/tester", "no params"],
+    ["/tester?m=GET", "no path"],
+    ["/tester?m=TRACE&p=/x", "unsupported method"],
+    ["/tester?m=GET&p=//evil.com", "protocol-relative path"],
+    ["/tester?m=GET&p=https://evil.com", "absolute URL"],
+    ["/tester?m=GET&p=nope", "no leading slash"],
+  ])("rejects %s (%s) by returning null, never throwing", (url) => {
+    expect(parse(url)).toBeNull();
+  });
+  it("caps an oversized body so a crafted link cannot flood the editor", () => {
+    expect(parse(`/tester?m=POST&p=/charges&b=${"x".repeat(9000)}`)?.body).toHaveLength(4000);
+  });
+  it("accepts a lowercase method", () => {
+    expect(parse("/tester?m=post&p=/charges")?.method).toBe("POST");
   });
 });

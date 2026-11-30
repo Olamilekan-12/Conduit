@@ -7,7 +7,8 @@ import type { HttpMethod } from "@/lib/supabase/types";
 import { clientIp, parseBearer, redactHeaders, truncate } from "./http";
 import { error, hasScope, parseSimulation, requiredScope, route, simulatedError, type ApiResponse } from "./router";
 
-export const RATE_LIMIT = 30; // requests per key per clock minute (fixed window)
+import { RATE_LIMIT } from "./handler-constants";
+export { RATE_LIMIT };
 const MAX_BODY = 100_000;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 

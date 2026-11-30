@@ -33,16 +33,16 @@ const methodColor: Record<HttpMethod, string> = { GET: "text-info", POST: "text-
 const TIMEOUT_MS = 15_000;
 const newRow = (key = "", value = ""): HeaderRow => ({ id: crypto.randomUUID(), key, value, enabled: true });
 
-export function TesterView({ workspaceId, userId, canManage, canSave, initialSaved }: { workspaceId: string; userId: string; canManage: boolean; canSave: boolean; initialSaved: SavedRequest[] }) {
+export function TesterView({ workspaceId, userId, canManage, canSave, initialSaved, initial }: { workspaceId: string; userId: string; canManage: boolean; canSave: boolean; initialSaved: SavedRequest[]; initial: { method: HttpMethod; path: string; body: string } | null }) {
   const qc = useQueryClient();
   const history = useHistory(workspaceId);
 
-  const [method, setMethod] = useState<HttpMethod>("GET");
-  const [path, setPath] = useState("/balance");
+  const [method, setMethod] = useState<HttpMethod>(initial?.method ?? "GET");
+  const [path, setPath] = useState(initial?.path ?? "/balance");
   const [rows, setRows] = useState<HeaderRow[]>([]);
-  const [body, setBody] = useState("");
+  const [body, setBody] = useState(initial?.body ?? "");
   const [secret, setSecret] = useState("");
-  const [reqTab, setReqTab] = useState<"body" | "headers">("body");
+  const [reqTab, setReqTab] = useState<"body" | "headers">(initial && !hasBody(initial.method) ? "headers" : "body");
   const [rail, setRail] = useState<"history" | "saved">("history");
   const [pathError, setPathError] = useState<string | null>(null);
   const [res, setRes] = useState<ResponseState>({ kind: "idle" });
