@@ -31,7 +31,8 @@
       "vitest/globals",
       "@testing-library/jest-dom",
       "node"
-    ]
+    ],
+    "tsBuildInfoFile": ".next/cache/tsc.tsbuildinfo"
   },
   "include": [
     "next-env.d.ts",

@@ -10,7 +10,7 @@ export function prettyBody(body: string | null): string {
   }
 }
 
-const shq = (s: string) => `'${s.replace(/'/g, `'\\''`)}'`;
+export const shq = (s: string) => `'${s.replace(/'/g, `'\\''`)}'`;
 
 /** A runnable curl for the request. The Authorization header is never stored, so it is added as a placeholder. */
 export function toCurl(log: Pick<RequestLog, "method" | "path" | "request_headers" | "request_body">, origin = "https://api.example.com"): string {

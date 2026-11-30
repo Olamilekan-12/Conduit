@@ -70,6 +70,20 @@ export type WebhookDelivery = {
   created_at: string;
 };
 
+export type HeaderPair = { key: string; value: string };
+export type SavedRequest = {
+  id: string;
+  workspace_id: string;
+  name: string;
+  method: HttpMethod;
+  path: string;
+  headers: HeaderPair[];
+  body: string | null;
+  created_by: string | null;
+  created_at: string;
+};
+export const SAVED_COLUMNS = "id, workspace_id, name, method, path, headers, body, created_by, created_at" as const;
+
 export type UsageDaily = { workspace_id: string; day: string; requests: number; errors: number; p50_ms: number; p95_ms: number };
 
 type Table<Row, Insert, Update = Partial<Insert>> = { Row: Row; Insert: Insert; Update: Update; Relationships: [] };
@@ -94,10 +108,12 @@ export type Database = {
       >;
       webhook_deliveries: Table<WebhookDelivery, Omit<WebhookDelivery, "id" | "created_at"> & Partial<Pick<WebhookDelivery, "created_at">>>;
       usage_daily: Table<UsageDaily, UsageDaily>;
+      saved_requests: Table<SavedRequest, Pick<SavedRequest, "workspace_id" | "name" | "method" | "path"> & Partial<Pick<SavedRequest, "headers" | "body">>, Partial<Pick<SavedRequest, "name" | "method" | "path" | "headers" | "body">>>;
     };
     Views: { [_ in never]: never };
     Functions: {
       create_workspace: { Args: { p_name: string; p_slug: string }; Returns: Workspace };
+      hit_rate_limit: { Args: { p_key: string }; Returns: { hit_count: number; window_at: string }[] };
       usage_by_key: {
         Args: { p_workspace: string; p_since: string };
         Returns: { key_id: string | null; name: string; prefix: string; requests: number; errors: number }[];

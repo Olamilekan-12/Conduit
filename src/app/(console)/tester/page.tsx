@@ -1,14 +1,20 @@
 import type { Metadata } from "next";
-import { EmptyState } from "@/components/shell/empty-state";
-import { PageHeader } from "@/components/shell/page-header";
+import { redirect } from "next/navigation";
+import { TesterView } from "@/components/tester/tester-view";
+import { createClient } from "@/lib/supabase/server";
+import { SAVED_COLUMNS, type SavedRequest } from "@/lib/supabase/types";
+import { getWorkspaceContext } from "@/lib/workspace";
+import { canManage } from "@/lib/workspace-types";
 
 export const metadata: Metadata = { title: "API tester" };
 
-export default function Page() {
-  return (
-    <>
-      <PageHeader title="API tester" description="Compose and send requests with any of your keys." />
-      <EmptyState title="Nothing sent yet" body="Build a request, send it, and the response lands here." />
-    </>
-  );
+export default async function TesterPage() {
+  const ctx = await getWorkspaceContext();
+  if (!ctx?.active) redirect("/overview");
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("saved_requests").select(SAVED_COLUMNS).eq("workspace_id", ctx.active.id).order("created_at", { ascending: false }).order("id");
+  if (error) throw new Error(error.message);
+
+  return <TesterView key={ctx.active.id} workspaceId={ctx.active.id} userId={ctx.user.id} canManage={canManage(ctx.active.role)} canSave={ctx.active.role !== "viewer"} initialSaved={data as SavedRequest[]} />;
 }

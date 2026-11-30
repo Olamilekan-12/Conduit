@@ -13,7 +13,8 @@
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "db:seed": "tsx --env-file=.env.local scripts/seed.ts",
-    "db:test-rls": "tsx --env-file=.env.local scripts/rls-check.ts"
+    "db:test-rls": "tsx --env-file=.env.local scripts/rls-check.ts",
+    "api:check": "tsx --env-file=.env.local scripts/api-check.ts"
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.9",

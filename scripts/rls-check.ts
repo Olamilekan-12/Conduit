@@ -62,7 +62,9 @@ async function main() {
     const ws = await owner.from("workspaces").select("slug");
     expect("owner sees their 3 workspaces", ws.data?.length === 3, JSON.stringify(ws));
     const keys = await owner.from("api_keys").select(API_KEY_COLUMNS).eq("workspace_id", acme.id);
-    expect("owner reads key list via allowed columns", (keys.data?.length ?? 0) === 5, keys.error?.message);
+    // "At least the seeded five": real use (a generated tester key, say) adds more, and that must not fail a security check.
+    const seededNames = ["Production backend", "Checkout widget", "Analytics export", "Staging", "Old mobile app"];
+    expect("owner reads key list via allowed columns (all seeded keys present)", seededNames.every((n) => keys.data?.some((k) => k.name === n)), keys.error?.message);
     const hash = await owner.from("api_keys").select("key_hash").eq("workspace_id", acme.id);
     expect("owner CANNOT select key_hash (column grant)", denied(hash.error), JSON.stringify(hash.data?.slice(0, 1)));
     const star = await owner.from("api_keys").select("*").limit(1);
@@ -132,6 +134,38 @@ async function main() {
     expect("viewer CANNOT create an endpoint", denied(viewerHook.error), JSON.stringify(viewerHook.error));
     const viewerEdit = await viewer.from("webhook_endpoints").update({ enabled: false }).eq("id", hook!.id).select("id");
     expect("viewer CANNOT edit an endpoint", (viewerEdit.data ?? []).length === 0);
+
+    // ── saved requests (shared library) and the rate-limit counter
+    const mkSaved = (c: typeof owner, name: string) => c.from("saved_requests").insert({ workspace_id: acme.id, name, method: "GET", path: "/balance" }).select("id, created_by").single();
+    const ownerSaved = await mkSaved(owner, "rls-saved-owner");
+    expect("owner can save a request and it is attributed to them", !!ownerSaved.data?.id && !!ownerSaved.data.created_by, ownerSaved.error?.message);
+    const viewerSaved = await mkSaved(viewer, "rls-saved-viewer");
+    expect("viewer CANNOT save a request", denied(viewerSaved.error), JSON.stringify(viewerSaved.error));
+    const outsiderSaved = await mkSaved(outsider, "rls-saved-outsider");
+    expect("outsider CANNOT save into acme", denied(outsiderSaved.error), JSON.stringify(outsiderSaved.error));
+    const viewerSees = await viewer.from("saved_requests").select("id").eq("workspace_id", acme.id);
+    expect("viewer CAN read the shared library", (viewerSees.data ?? []).some((r) => r.id === ownerSaved.data?.id));
+    const outsiderSees = await outsider.from("saved_requests").select("id").eq("workspace_id", acme.id);
+    expect("outsider reads 0 saved requests", (outsiderSees.data ?? []).length === 0);
+    const viewerDel = await viewer.from("saved_requests").delete().eq("id", ownerSaved.data!.id).select("id");
+    expect("viewer CANNOT delete someone else's saved request", (viewerDel.data ?? []).length === 0);
+    const spoofSaved = await owner.from("saved_requests").insert({ workspace_id: acme.id, name: "spoof", method: "GET", path: "/x", created_by: outsiderId } as never);
+    expect("owner CANNOT attribute a saved request to someone else", denied(spoofSaved.error), JSON.stringify(spoofSaved.error));
+    for (const bad of ["//evil.example.com", "/\\evil.example.com", "/has space", "no-leading-slash"]) {
+      const r = await owner.from("saved_requests").insert({ workspace_id: acme.id, name: "evil", method: "GET", path: bad });
+      expect(`database rejects the saved path ${JSON.stringify(bad)}`, r.error?.code === "23514", JSON.stringify(r.error));
+    }
+    const okPath = await owner.from("saved_requests").insert({ workspace_id: acme.id, name: "evil", method: "GET", path: "/charges?limit=2" });
+    expect("database still accepts a normal path with a query string", !okPath.error, JSON.stringify(okPath.error));
+    await admin.from("saved_requests").delete().in("name", ["rls-saved-owner", "rls-saved-viewer", "rls-saved-outsider", "spoof", "evil"]);
+
+    const { data: someKey } = await admin.from("api_keys").select("id").eq("workspace_id", acme.id).limit(1).single();
+    const limiterRead = await owner.from("api_rate_limits" as never).select("*");
+    expect("members cannot read the rate-limit table", denied(limiterRead.error) || (limiterRead.data ?? []).length === 0, JSON.stringify(limiterRead.error));
+    const limiterCall = await owner.rpc("hit_rate_limit", { p_key: someKey!.id });
+    expect("members cannot call hit_rate_limit (cannot burn another key's quota)", denied(limiterCall.error), JSON.stringify(limiterCall.error));
+    const limiterAnon = await anonymous.rpc("hit_rate_limit", { p_key: someKey!.id });
+    expect("anon cannot call hit_rate_limit", denied(limiterAnon.error), JSON.stringify(limiterAnon.error));
 
     // ── member management: owners can, others cannot (these exercise the UPDATE/DELETE/INSERT policies)
     const addOwnerOk = await owner.from("workspace_members").insert({ workspace_id: acme.id, user_id: outsiderId, role: "member" });
