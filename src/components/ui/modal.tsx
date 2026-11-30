@@ -3,11 +3,12 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
-type Placement = "top" | "left";
+type Placement = "top" | "left" | "right";
 
 const placements: Record<Placement, string> = {
   top: "mx-auto mt-[10vh] mb-auto w-[min(40rem,calc(100vw-1.5rem))] rounded-panel border border-line-strong",
   left: "m-0 h-dvh max-h-none w-[min(19rem,88vw)] border-r border-line-strong",
+  right: "my-0 ml-auto mr-0 h-dvh max-h-none w-[min(36rem,100vw)] border-l border-line-strong",
 };
 
 /** Thin wrapper over the native <dialog>: focus trap, Escape and inert background come from the platform. */

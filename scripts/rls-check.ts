@@ -4,6 +4,8 @@
  */
 import { createClient } from "@supabase/supabase-js";
 import { API_KEY_COLUMNS, type Database } from "../src/lib/supabase/types";
+import { DEFAULT_FILTERS } from "../src/lib/logs/filters";
+import { fetchLogs, PAGE_SIZE, type LogCursor } from "../src/lib/logs/query";
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const anon = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!;
@@ -94,6 +96,25 @@ async function main() {
     expect("outsider gets NO per-key usage for acme", !theirs.error && (theirs.data ?? []).length === 0, JSON.stringify(theirs.data?.slice(0, 1)));
     const anonRpc = await anonymous.rpc("usage_by_key", { p_workspace: acme.id, p_since: since });
     expect("anon cannot call usage_by_key at all", denied(anonRpc.error), JSON.stringify(anonRpc.error));
+
+    // ── keyset pagination integrity: every page, no gaps, no duplicates, strict order
+    const since30 = new Date(Date.now() - 30 * 864e5).toISOString();
+    const walked: { id: number; created_at: string }[] = [];
+    let cursor: LogCursor | null = null;
+    let pages = 0;
+    do {
+      const page = await fetchLogs(owner, acme.id, { ...DEFAULT_FILTERS, range: "30d" }, since30, cursor);
+      walked.push(...page.rows);
+      cursor = page.next;
+      pages++;
+    } while (cursor && pages < 100);
+    const { count: truth } = await admin.from("request_logs").select("id", { count: "exact", head: true }).eq("workspace_id", acme.id).gte("created_at", since30);
+    expect(`pagination walks every row exactly once (${walked.length} rows, ${pages} pages)`, walked.length === truth && new Set(walked.map((r) => r.id)).size === walked.length, `walked ${walked.length} vs ${truth}`);
+    const ordered = walked.every((r, i) => i === 0 || walked[i - 1].created_at > r.created_at || (walked[i - 1].created_at === r.created_at && walked[i - 1].id > r.id));
+    expect("pages are in strictly descending (created_at, id) order", ordered);
+    expect(`page size is ${PAGE_SIZE}`, pages > 1 && walked.length > PAGE_SIZE);
+    const outsiderPage = await fetchLogs(outsider, acme.id, DEFAULT_FILTERS, since30);
+    expect("outsider paginating acme gets zero rows", outsiderPage.rows.length === 0 && outsiderPage.next === null);
 
     // ── member management: owners can, others cannot (these exercise the UPDATE/DELETE/INSERT policies)
     const addOwnerOk = await owner.from("workspace_members").insert({ workspace_id: acme.id, user_id: outsiderId, role: "member" });

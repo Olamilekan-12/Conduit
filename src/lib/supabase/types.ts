@@ -41,6 +41,10 @@ export type RequestLog = {
   created_at: string;
 };
 
+/** What the list needs. Headers and bodies are fetched only when a row is opened. */
+export type LogRow = Pick<RequestLog, "id" | "method" | "path" | "status" | "latency_ms" | "api_key_id" | "created_at">;
+export const LOG_LIST_COLUMNS = "id, method, path, status, latency_ms, api_key_id, created_at" as const;
+
 export type WebhookEndpoint = {
   id: string;
   workspace_id: string;
