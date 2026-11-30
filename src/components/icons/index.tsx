@@ -129,3 +129,15 @@ export const MoonIcon = (p: IconProps) => (
     <path d="M16.5 11.5A6.5 6.5 0 0 1 8.5 3.5a6.5 6.5 0 1 0 8 8Z" />
   </Base>
 );
+
+export const UnfoldIcon = (p: IconProps) => (
+  <Base {...p}>
+    <path d="m6.5 8 3.5-3.5L13.5 8M6.5 12l3.5 3.5 3.5-3.5" />
+  </Base>
+);
+
+export const ArrowRightIcon = (p: IconProps) => (
+  <Base {...p}>
+    <path d="M3.5 10h12M11 5.5l4.5 4.5-4.5 4.5" />
+  </Base>
+);

@@ -25,7 +25,7 @@ export default function Home() {
             &ldquo;what just broke?&rdquo; takes seconds instead of a grep.
           </p>
           <div className="mt-8 flex items-center gap-5">
-            <Link href="/design" className={buttonStyles({ variant: "primary", size: "lg" })}>
+            <Link href="/overview" className={buttonStyles({ variant: "primary", size: "lg" })}>
               Open the console
             </Link>
             <Link

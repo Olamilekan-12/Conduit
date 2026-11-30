@@ -14,19 +14,19 @@ function subscribe(cb: () => void) {
 const getTheme = (): Theme =>
   document.documentElement.dataset.theme === "light" ? "light" : "dark";
 
+export function toggleTheme() {
+  const next: Theme = getTheme() === "dark" ? "light" : "dark";
+  document.documentElement.dataset.theme = next;
+  localStorage.setItem("theme", next);
+  listeners.forEach((l) => l());
+}
+
 export function ThemeToggle() {
   // External store keeps this hydration-safe: the server snapshot is always "dark".
   const theme = useSyncExternalStore(subscribe, getTheme, () => "dark" as Theme);
 
-  function toggle() {
-    const next: Theme = theme === "dark" ? "light" : "dark";
-    document.documentElement.dataset.theme = next;
-    localStorage.setItem("theme", next);
-    listeners.forEach((l) => l());
-  }
-
   return (
-    <Button variant="ghost" size="icon" onClick={toggle} aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}>
+    <Button variant="ghost" size="icon" onClick={toggleTheme} aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}>
       {theme === "dark" ? <SunIcon /> : <MoonIcon />}
     </Button>
   );
