@@ -78,7 +78,8 @@ export type Database = {
       api_keys: Table<
         ApiKey & { key_hash: string },
         Pick<ApiKey, "workspace_id" | "name" | "environment" | "prefix"> & { key_hash: string } & Partial<Pick<ApiKey, "scopes" | "expires_at" | "created_by">>,
-        Partial<Pick<ApiKey, "name" | "scopes" | "expires_at" | "revoked_at">>
+        // last_used_at is service-role only: the column grant stops browsers from writing it.
+        Partial<Pick<ApiKey, "name" | "scopes" | "expires_at" | "revoked_at" | "last_used_at">>
       >;
       request_logs: Table<RequestLog, Omit<RequestLog, "id" | "created_at"> & Partial<Pick<RequestLog, "created_at">>>;
       webhook_endpoints: Table<
@@ -92,6 +93,10 @@ export type Database = {
     Views: { [_ in never]: never };
     Functions: {
       create_workspace: { Args: { p_name: string; p_slug: string }; Returns: Workspace };
+      usage_by_key: {
+        Args: { p_workspace: string; p_since: string };
+        Returns: { key_id: string | null; name: string; prefix: string; requests: number; errors: number }[];
+      };
     };
     Enums: { [_ in never]: never };
     CompositeTypes: { [_ in never]: never };

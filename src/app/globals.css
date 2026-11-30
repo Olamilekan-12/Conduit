@@ -21,6 +21,10 @@
   --danger: oklch(0.7 0.19 25);
   --info: oklch(0.78 0.11 230);
   --ring: oklch(0.89 0.19 125 / 0.55);
+  /* Chart series. Validated with scripts/validate_palette.js against the surface in both themes. */
+  --viz-requests: #338ced;
+  --viz-latency: #00a888;
+  --viz-context: oklch(0.62 0.012 160);
 }
 
 :root[data-theme="light"] {
@@ -41,6 +45,9 @@
   --danger: oklch(0.55 0.2 25);
   --info: oklch(0.5 0.13 235);
   --ring: oklch(0.5 0.15 135 / 0.5);
+  --viz-requests: #257de0;
+  --viz-latency: #00b894;
+  --viz-context: oklch(0.62 0.012 150);
 }
 
 @theme inline {

@@ -86,6 +86,15 @@ async function main() {
     expect("create_workspace() makes caller the owner", !rpc.error && !!rpc.data, rpc.error?.message);
     if (rpc.data) await admin.from("workspaces").delete().eq("id", rpc.data.id);
 
+    // ── usage_by_key (SECURITY INVOKER): RLS decides what is counted
+    const since = new Date(Date.now() - 30 * 864e5).toISOString();
+    const mine = await owner.rpc("usage_by_key", { p_workspace: acme.id, p_since: since });
+    expect("owner gets per-key usage for their workspace", !mine.error && (mine.data?.length ?? 0) > 0, mine.error?.message);
+    const theirs = await outsider.rpc("usage_by_key", { p_workspace: acme.id, p_since: since });
+    expect("outsider gets NO per-key usage for acme", !theirs.error && (theirs.data ?? []).length === 0, JSON.stringify(theirs.data?.slice(0, 1)));
+    const anonRpc = await anonymous.rpc("usage_by_key", { p_workspace: acme.id, p_since: since });
+    expect("anon cannot call usage_by_key at all", denied(anonRpc.error), JSON.stringify(anonRpc.error));
+
     // ── member management: owners can, others cannot (these exercise the UPDATE/DELETE/INSERT policies)
     const addOwnerOk = await owner.from("workspace_members").insert({ workspace_id: acme.id, user_id: outsiderId, role: "member" });
     expect("owner CAN add a member", !addOwnerOk.error, JSON.stringify(addOwnerOk.error));

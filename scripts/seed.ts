@@ -120,12 +120,12 @@ async function main() {
     // revoke the last key so the list shows both states
     check("revoke", await db.from("api_keys").update({ revoked_at: new Date(Date.now() - 3 * 864e5).toISOString() }).eq("id", keys[4].id));
 
-    // 4. request logs over the last 7 days, denser in recent hours
+    // 4. request logs over the last 30 days, denser when recent
     const now = Date.now();
     const rows = Array.from({ length: spec.logs }, () => {
       const [method, path] = pick(WEIGHTED);
       const code = status();
-      const age = Math.pow(rand(), 1.8) * 7 * 864e5;
+      const age = Math.pow(rand(), 2) * 30 * 864e5;
       const slow = code >= 500 ? between(900, 4000) : between(18, 320);
       return {
         workspace_id: ws.id,
@@ -143,12 +143,17 @@ async function main() {
       };
     });
     for (let i = 0; i < rows.length; i += 200) check("logs", await db.from("request_logs").insert(rows.slice(i, i + 200)));
+    // Keys that took traffic show it: last_used_at is the newest log per key.
+    for (const k of keys.slice(0, 4)) {
+      const mine = rows.filter((r) => r.api_key_id === k.id).map((r) => r.created_at).sort();
+      if (mine.length) check("last_used", await db.from("api_keys").update({ last_used_at: mine[mine.length - 1] }).eq("id", k.id));
+    }
 
-    // 5. 30 days of rollups with a weekday rhythm
-    const usage = Array.from({ length: 30 }, (_, d) => {
-      const day = new Date(now - (29 - d) * 864e5);
+    // 5. 60 days of rollups with a weekday rhythm (two 30-day periods, so comparison has data)
+    const usage = Array.from({ length: 60 }, (_, d) => {
+      const day = new Date(now - (59 - d) * 864e5);
       const weekend = [0, 6].includes(day.getUTCDay());
-      const base = (weekend ? 5200 : 9800) * spec.scale * (0.85 + rand() * 0.3) * (1 + d / 90);
+      const base = (weekend ? 5200 : 9800) * spec.scale * (0.85 + rand() * 0.3) * (1 + d / 120);
       const requests = Math.round(base);
       return {
         workspace_id: ws.id,
@@ -189,7 +194,7 @@ async function main() {
       };
     });
     check("deliveries", await db.from("webhook_deliveries").insert(deliveries));
-    console.log(`seeded ${spec.slug}: ${keys.length} keys, ${rows.length} logs, 30 usage days, ${hooks.length} endpoints`);
+    console.log(`seeded ${spec.slug}: ${keys.length} keys, ${rows.length} logs, 60 usage days, ${hooks.length} endpoints`);
   }
 }
 
