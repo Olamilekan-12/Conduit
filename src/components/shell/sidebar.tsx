@@ -3,13 +3,14 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Logo } from "@/components/brand/logo";
+import { signOut } from "@/app/(auth)/actions";
 import { Badge } from "@/components/ui/badge";
 import { isActive, navItems } from "@/config/nav";
 import { cn } from "@/lib/utils";
 import { useUi } from "@/stores/ui";
 import { WorkspaceSwitcher } from "./workspace-switcher";
 
-export function SidebarContent() {
+export function SidebarContent({ email }: { email: string }) {
   const pathname = usePathname();
   const closeDrawer = () => useUi.getState().setDrawerOpen(false);
 
@@ -42,20 +43,35 @@ export function SidebarContent() {
           );
         })}
       </nav>
-      <div className="mt-auto flex items-center justify-between px-2.5 font-mono text-[11px] text-fg-subtle">
-        <span>v0.1.0</span>
-        <Badge tone="ok" dot>
-          all systems up
-        </Badge>
+      <div className="mt-auto grid gap-3">
+        <div className="flex items-center justify-between px-2.5 font-mono text-[11px] text-fg-subtle">
+          <span>v0.1.0</span>
+          <Badge tone="ok" dot>
+            all systems up
+          </Badge>
+        </div>
+        <div className="flex items-center gap-2 rounded-control border border-line p-2">
+          <span aria-hidden className="grid size-7 shrink-0 place-items-center rounded-full bg-surface-2 text-xs font-medium uppercase">
+            {email[0] ?? "?"}
+          </span>
+          <span className="min-w-0 flex-1 truncate text-[13px] text-fg-muted" title={email}>
+            {email}
+          </span>
+          <form action={signOut}>
+            <button type="submit" className="rounded px-1.5 py-1 text-xs text-fg-subtle hover:bg-surface-2 hover:text-fg">
+              Sign out
+            </button>
+          </form>
+        </div>
       </div>
     </div>
   );
 }
 
-export function Sidebar() {
+export function Sidebar({ email }: { email: string }) {
   return (
     <aside className="sticky top-0 hidden h-dvh border-r border-line bg-bg lg:block">
-      <SidebarContent />
+      <SidebarContent email={email} />
     </aside>
   );
 }

@@ -141,3 +141,23 @@ export const ArrowRightIcon = (p: IconProps) => (
     <path d="M3.5 10h12M11 5.5l4.5 4.5-4.5 4.5" />
   </Base>
 );
+
+export const EyeIcon = (p: IconProps) => (
+  <Base {...p}>
+    <path d="M2 10s3-5.5 8-5.5S18 10 18 10s-3 5.5-8 5.5S2 10 2 10Z" />
+    <circle cx="10" cy="10" r="2.25" />
+  </Base>
+);
+
+export const EyeOffIcon = (p: IconProps) => (
+  <Base {...p}>
+    <path d="M7.2 5.2A8 8 0 0 1 10 4.5c5 0 8 5.5 8 5.5a14 14 0 0 1-2.2 2.9M12.2 15a8 8 0 0 1-2.2.5C5 15.5 2 10 2 10a14 14 0 0 1 3.3-3.9M8.4 8.4a2.25 2.25 0 0 0 3.2 3.2M3 3l14 14" />
+  </Base>
+);
+
+export const SpinnerIcon = ({ className, ...p }: IconProps) => (
+  <svg viewBox="0 0 20 20" fill="none" aria-hidden="true" className={cn("size-4 animate-spin", className)} {...p}>
+    <circle cx="10" cy="10" r="7" stroke="currentColor" strokeOpacity="0.25" strokeWidth="2" />
+    <path d="M17 10a7 7 0 0 0-7-7" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+  </svg>
+);

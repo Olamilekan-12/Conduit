@@ -6,7 +6,7 @@ import { Modal } from "@/components/ui/modal";
 import { useUi } from "@/stores/ui";
 import { SidebarContent } from "./sidebar";
 
-export function MobileDrawer() {
+export function MobileDrawer({ email }: { email: string }) {
   const open = useUi((s) => s.drawerOpen);
   const setOpen = useUi((s) => s.setDrawerOpen);
 
@@ -21,7 +21,7 @@ export function MobileDrawer() {
       >
         <CloseIcon />
       </Button>
-      <SidebarContent />
+      <SidebarContent email={email} />
     </Modal>
   );
 }
