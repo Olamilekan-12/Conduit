@@ -7,7 +7,7 @@ const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: { default: "Conduit — the API console", template: "%s · Conduit" },
+  title: { default: "Conduit: the API console", template: "%s · Conduit" },
   description:
     "Manage API keys, watch live usage, inspect request logs, debug webhooks and test endpoints from one console.",
 };

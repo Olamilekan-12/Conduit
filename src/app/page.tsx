@@ -1,33 +1,43 @@
 import Link from "next/link";
 import { Logo } from "@/components/brand/logo";
+import { RequestTicker } from "@/components/landing/request-ticker";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { buttonStyles } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 
 export default function Home() {
   return (
-    <main className="relative isolate flex min-h-dvh flex-col overflow-hidden">
-      <div className="bg-grid absolute inset-0 -z-10" />
-      <header className="mx-auto flex w-full max-w-6xl items-center justify-between px-5 py-5">
+    <main className="mx-auto flex min-h-dvh w-full max-w-6xl flex-col px-5">
+      <header className="flex items-center justify-between py-5">
         <Logo />
         <ThemeToggle />
       </header>
-      <section className="mx-auto flex w-full max-w-6xl flex-1 flex-col justify-center px-5 pb-24">
-        <Badge tone="signal" dot className="mb-6 w-fit">
-          v0.1 · in development
-        </Badge>
-        <h1 className="max-w-3xl text-balance text-4xl font-semibold leading-[1.05] tracking-[-0.035em] sm:text-6xl">
-          Every request, key and webhook — <span className="text-signal">in one place.</span>
-        </h1>
-        <p className="mt-5 max-w-xl text-pretty text-base text-fg-muted sm:text-lg">
-          The console for teams who ship APIs. Rotate keys, watch live traffic, replay failed
-          webhooks and test endpoints without leaving the browser.
-        </p>
-        <div className="mt-8 flex flex-wrap gap-3">
-          <Link href="/design" className={buttonStyles({ variant: "primary", size: "lg" })}>
-            View design system
-          </Link>
+
+      <section className="grid flex-1 items-center gap-12 py-10 lg:grid-cols-[1.05fr_1fr] lg:gap-16">
+        <div>
+          <p className="mb-5 font-mono text-xs uppercase tracking-[0.14em] text-fg-subtle">
+            API console for small teams
+          </p>
+          <h1 className="text-balance text-4xl font-medium leading-[1.04] tracking-[-0.04em] sm:text-6xl">
+            See what your API is doing right now.
+          </h1>
+          <p className="mt-6 max-w-md text-pretty text-fg-muted">
+            Conduit keeps your keys, traffic and webhooks in a single view, so the answer to
+            &ldquo;what just broke?&rdquo; takes seconds instead of a grep.
+          </p>
+          <div className="mt-8 flex items-center gap-5">
+            <Link href="/design" className={buttonStyles({ variant: "primary", size: "lg" })}>
+              Open the console
+            </Link>
+            <Link
+              href="/design"
+              className="text-sm text-fg-muted underline decoration-line-strong underline-offset-4 transition-colors hover:text-fg hover:decoration-fg"
+            >
+              Design system
+            </Link>
+          </div>
         </div>
+
+        <RequestTicker />
       </section>
     </main>
   );

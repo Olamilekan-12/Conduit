@@ -2,7 +2,7 @@
 
 /* ───────── Design tokens ─────────
    Dark is the default (a console is lived in at night); light is a first-class theme.
-   Accent "signal" is an acid lime — deliberately off the purple/blue SaaS default. */
+   Accent "signal" is an acid lime, deliberately off the purple/blue SaaS default. */
 :root {
   color-scheme: dark;
   --bg: oklch(0.15 0.008 160);
@@ -116,4 +116,20 @@ body {
     transition-duration: 0.001ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* Request ticker used on the landing page. Pauses for reduced-motion users via the global override. */
+@keyframes ticker {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(-50%);
+  }
+}
+.animate-ticker {
+  animation: ticker 28s linear infinite;
+}
+.ticker-mask {
+  mask-image: linear-gradient(transparent, #000 18%, #000 82%, transparent);
 }

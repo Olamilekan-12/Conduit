@@ -1,7 +1,7 @@
 import { cn } from "@/lib/utils";
 
 /** Conduit mark: two terminals joined by a pipe that jogs through a right angle.
- *  The lower-right terminal is filled — the "live" end of the connection. */
+ *  The lower-right terminal is filled: the "live" end of the connection. */
 export function LogoMark({ className }: { className?: string }) {
   return (
     <svg
