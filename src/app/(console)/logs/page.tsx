@@ -20,7 +20,7 @@ export default async function LogsPage({ searchParams }: { searchParams: Promise
   const since = rangeSince(filters.range);
   const [first, keys] = await Promise.all([
     fetchLogs(supabase, ctx.active.id, filters, since),
-    supabase.from("api_keys").select(API_KEY_COLUMNS).eq("workspace_id", ctx.active.id).order("created_at", { ascending: false }),
+    supabase.from("api_keys").select(API_KEY_COLUMNS).eq("workspace_id", ctx.active.id).order("created_at", { ascending: false }).order("id"),
   ]);
   if (keys.error) throw new Error(keys.error.message);
 

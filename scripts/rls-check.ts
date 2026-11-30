@@ -116,6 +116,23 @@ async function main() {
     const outsiderPage = await fetchLogs(outsider, acme.id, DEFAULT_FILTERS, since30);
     expect("outsider paginating acme gets zero rows", outsiderPage.rows.length === 0 && outsiderPage.next === null);
 
+    // ── webhooks: boundaries on the tables the delivery engine writes to
+    const { data: hook } = await admin.from("webhook_endpoints").select("id").eq("workspace_id", acme.id).limit(1).single();
+    const forged = await owner.from("webhook_deliveries").insert({ endpoint_id: hook!.id, workspace_id: acme.id, event_type: "charge.succeeded", payload: {}, status_code: 200, response_ms: 1, attempt: 1, error: null });
+    expect("owner CANNOT forge a delivery record (machine-written only)", denied(forged.error), JSON.stringify(forged.error));
+    const overwrite = await owner.from("webhook_endpoints").update({ secret: "whsec_chosen_by_attacker" } as never).eq("id", hook!.id).select("id");
+    expect("owner CANNOT overwrite a signing secret from the browser (column grant)", denied(overwrite.error), JSON.stringify(overwrite));
+    const insecure = await owner.from("webhook_endpoints").insert({ workspace_id: acme.id, url: "http://evil.example.com/x", events: ["charge.succeeded"], secret: "whsec_x", secret_last4: "x000" });
+    expect("database rejects a non-https endpoint URL even if the app check is bypassed", insecure.error?.code === "23514", JSON.stringify(insecure.error));
+    const hooksOut = await outsider.from("webhook_endpoints").select("id").eq("workspace_id", acme.id);
+    expect("outsider reads 0 webhook endpoints", (hooksOut.data ?? []).length === 0);
+    const deliveriesOut = await outsider.from("webhook_deliveries").select("id").eq("workspace_id", acme.id);
+    expect("outsider reads 0 deliveries", (deliveriesOut.data ?? []).length === 0);
+    const viewerHook = await viewer.from("webhook_endpoints").insert({ workspace_id: acme.id, url: "https://hooks.example.com/v", events: ["charge.succeeded"], secret: "whsec_v", secret_last4: "v000" });
+    expect("viewer CANNOT create an endpoint", denied(viewerHook.error), JSON.stringify(viewerHook.error));
+    const viewerEdit = await viewer.from("webhook_endpoints").update({ enabled: false }).eq("id", hook!.id).select("id");
+    expect("viewer CANNOT edit an endpoint", (viewerEdit.data ?? []).length === 0);
+
     // ── member management: owners can, others cannot (these exercise the UPDATE/DELETE/INSERT policies)
     const addOwnerOk = await owner.from("workspace_members").insert({ workspace_id: acme.id, user_id: outsiderId, role: "member" });
     expect("owner CAN add a member", !addOwnerOk.error, JSON.stringify(addOwnerOk.error));

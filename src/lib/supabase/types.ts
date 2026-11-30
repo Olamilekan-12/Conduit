@@ -89,7 +89,8 @@ export type Database = {
       webhook_endpoints: Table<
         WebhookEndpoint & { secret: string },
         Pick<WebhookEndpoint, "workspace_id" | "url" | "secret_last4"> & { secret: string } & Partial<Pick<WebhookEndpoint, "description" | "events" | "enabled">>,
-        Partial<Pick<WebhookEndpoint, "url" | "description" | "events" | "enabled">>
+        // secret and secret_last4 are service-role only: the column grants stop browsers from writing them.
+        Partial<Pick<WebhookEndpoint, "url" | "description" | "events" | "enabled" | "secret_last4">> & { secret?: string }
       >;
       webhook_deliveries: Table<WebhookDelivery, Omit<WebhookDelivery, "id" | "created_at"> & Partial<Pick<WebhookDelivery, "created_at">>>;
       usage_daily: Table<UsageDaily, UsageDaily>;

@@ -4,7 +4,8 @@ import { supabaseEnv } from "./env";
 import type { Database } from "./types";
 
 const AUTH_ROUTES = ["/sign-in", "/sign-up"];
-const PUBLIC_PREFIXES = ["/design", "/auth"];
+// /api/demo-receiver is a deliberately public sink so webhook deliveries can be demonstrated end to end.
+const PUBLIC_PREFIXES = ["/design", "/auth", "/api/demo-receiver"];
 
 function isPublic(path: string) {
   return path === "/" || AUTH_ROUTES.includes(path) || PUBLIC_PREFIXES.some((p) => path.startsWith(p));

@@ -20,7 +20,8 @@ export function useKeys(workspaceId: string, initialData: ApiKey[]) {
         .from("api_keys")
         .select(API_KEY_COLUMNS)
         .eq("workspace_id", workspaceId)
-        .order("created_at", { ascending: false });
+        .order("created_at", { ascending: false })
+    .order("id");
       if (error) throw error;
       return data as ApiKey[];
     },
