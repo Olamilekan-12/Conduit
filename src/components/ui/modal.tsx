@@ -16,6 +16,7 @@ export function Modal({
   onClose,
   label,
   placement = "top",
+  dismissible = true,
   className,
   children,
 }: {
@@ -23,10 +24,20 @@ export function Modal({
   onClose: () => void;
   label: string;
   placement?: Placement;
+  /** false blocks Escape and backdrop clicks, for moments like a one-time secret. */
+  dismissible?: boolean;
   className?: string;
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  // <dialog> also fires "close" when we call close() ourselves, asynchronously. By then `open` is
+  // already false, so only a close that happens while still open counts as the user's doing.
+  // Without this, handing off from one dialog to the next would run the first one's onClose and
+  // clobber the state the handoff just set.
+  const openRef = useRef(open);
+  useEffect(() => {
+    openRef.current = open;
+  });
 
   useEffect(() => {
     const el = ref.current;
@@ -46,8 +57,9 @@ export function Modal({
       ref={ref}
       aria-label={label}
       data-modal={placement}
-      onClose={onClose}
-      onClick={(e) => e.target === ref.current && onClose()}
+      onClose={() => openRef.current && onClose()}
+      onCancel={(e) => !dismissible && e.preventDefault()}
+      onClick={(e) => dismissible && e.target === ref.current && onClose()}
       className={cn(
         "bg-surface p-0 text-fg backdrop:bg-black/60 backdrop:backdrop-blur-[2px]",
         placements[placement],

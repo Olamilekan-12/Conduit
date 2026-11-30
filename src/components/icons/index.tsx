@@ -161,3 +161,23 @@ export const SpinnerIcon = ({ className, ...p }: IconProps) => (
     <path d="M17 10a7 7 0 0 0-7-7" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
   </svg>
 );
+
+export const AlertIcon = (p: IconProps) => (
+  <Base {...p}>
+    <path d="M10 3.5 17.5 16h-15L10 3.5Z" />
+    <path d="M10 8.5v3.5M10 14.2v.1" />
+  </Base>
+);
+
+export const RotateIcon = (p: IconProps) => (
+  <Base {...p}>
+    <path d="M16 10a6 6 0 1 1-1.8-4.3M16 3.5v3h-3" />
+  </Base>
+);
+
+export const BanIcon = (p: IconProps) => (
+  <Base {...p}>
+    <circle cx="10" cy="10" r="6.5" />
+    <path d="m5.4 14.6 9.2-9.2" />
+  </Base>
+);

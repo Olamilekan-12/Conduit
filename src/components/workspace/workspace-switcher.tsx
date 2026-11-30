@@ -1,19 +1,21 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, useTransition } from "react";
 import { CheckIcon, UnfoldIcon } from "@/components/icons";
-import { workspaces, type Workspace } from "@/config/workspaces";
+import { setActiveWorkspace } from "@/app/(console)/actions";
+import { useWorkspaces } from "@/components/workspace/workspace-provider";
+import { toast } from "@/stores/toasts";
 import { cn } from "@/lib/utils";
-import { useUi } from "@/stores/ui";
+import { workspaceHue, type WorkspaceSummary } from "@/lib/workspace-types";
 
-function Tile({ ws, className }: { ws: Workspace; className?: string }) {
+function Tile({ ws, className }: { ws: WorkspaceSummary; className?: string }) {
   return (
     <span
       aria-hidden="true"
       className={cn("grid size-7 shrink-0 place-items-center rounded-md text-[13px] font-semibold", className)}
       style={{
-        background: `oklch(0.3 0.06 ${ws.hue})`,
-        color: `oklch(0.9 0.12 ${ws.hue})`,
+        background: `oklch(0.3 0.06 ${workspaceHue(ws.id)})`,
+        color: `oklch(0.9 0.12 ${workspaceHue(ws.id)})`,
       }}
     >
       {ws.name[0]}
@@ -22,9 +24,8 @@ function Tile({ ws, className }: { ws: Workspace; className?: string }) {
 }
 
 export function WorkspaceSwitcher() {
-  const workspaceId = useUi((s) => s.workspaceId);
-  const setWorkspaceId = useUi((s) => s.setWorkspaceId);
-  const current = workspaces.find((w) => w.id === workspaceId) ?? workspaces[0];
+  const { workspaces, active: current } = useWorkspaces();
+  const [pending, startTransition] = useTransition();
 
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -40,7 +41,7 @@ export function WorkspaceSwitcher() {
     };
     document.addEventListener("pointerdown", onPointer);
     return () => document.removeEventListener("pointerdown", onPointer);
-  }, [open, current.id]);
+  }, [open, current.id, workspaces]);
 
   function onMenuKey(e: React.KeyboardEvent) {
     const idx = items.current.findIndex((el) => el === document.activeElement);
@@ -72,7 +73,7 @@ export function WorkspaceSwitcher() {
         <Tile ws={current} />
         <span className="min-w-0 flex-1">
           <span className="block truncate text-[13px] font-medium leading-tight">{current.name}</span>
-          <span className="block font-mono text-[11px] text-fg-subtle">{current.plan}</span>
+          <span className="block font-mono text-[11px] capitalize text-fg-subtle">{pending ? "Switching…" : current.plan}</span>
         </span>
         <UnfoldIcon className="size-4 text-fg-subtle" />
       </button>
@@ -95,9 +96,13 @@ export function WorkspaceSwitcher() {
               aria-checked={w.id === current.id}
               type="button"
               onClick={() => {
-                setWorkspaceId(w.id);
                 setOpen(false);
                 trigger.current?.focus();
+                if (w.id === current.id) return;
+                startTransition(async () => {
+                  const res = await setActiveWorkspace(w.id);
+                  if (!res.ok) toast.error("Could not switch workspace", res.error);
+                });
               }}
               className="flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-left text-[13px] outline-none hover:bg-surface-2 focus-visible:bg-surface-2 focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-signal/50"
             >

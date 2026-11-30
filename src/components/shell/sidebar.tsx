@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { isActive, navItems } from "@/config/nav";
 import { cn } from "@/lib/utils";
 import { useUi } from "@/stores/ui";
-import { WorkspaceSwitcher } from "./workspace-switcher";
+import { WorkspaceSwitcher } from "@/components/workspace/workspace-switcher";
 
 export function SidebarContent({ email }: { email: string }) {
   const pathname = usePathname();
