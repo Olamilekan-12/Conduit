@@ -1,26 +1,119 @@
 @import "tailwindcss";
 
+/* ───────── Design tokens ─────────
+   Dark is the default (a console is lived in at night); light is a first-class theme.
+   Accent "signal" is an acid lime — deliberately off the purple/blue SaaS default. */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  color-scheme: dark;
+  --bg: oklch(0.15 0.008 160);
+  --surface: oklch(0.19 0.01 160);
+  --surface-2: oklch(0.23 0.012 160);
+  --line: oklch(0.3 0.012 160);
+  --line-strong: oklch(0.4 0.014 160);
+  --fg: oklch(0.96 0.01 150);
+  --fg-muted: oklch(0.72 0.015 155);
+  --fg-subtle: oklch(0.55 0.015 155);
+  --signal: oklch(0.89 0.19 125);
+  --signal-fg: oklch(0.2 0.04 125);
+  --signal-soft: oklch(0.89 0.19 125 / 0.14);
+  --ok: oklch(0.78 0.16 155);
+  --warn: oklch(0.82 0.15 80);
+  --danger: oklch(0.7 0.19 25);
+  --info: oklch(0.78 0.11 230);
+  --ring: oklch(0.89 0.19 125 / 0.55);
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: oklch(0.975 0.008 120);
+  --surface: oklch(1 0 0);
+  --surface-2: oklch(0.955 0.01 120);
+  --line: oklch(0.89 0.012 120);
+  --line-strong: oklch(0.78 0.015 120);
+  --fg: oklch(0.2 0.02 150);
+  --fg-muted: oklch(0.42 0.02 150);
+  --fg-subtle: oklch(0.55 0.02 150);
+  --signal: oklch(0.5 0.15 135);
+  --signal-fg: oklch(0.98 0.01 120);
+  --signal-soft: oklch(0.5 0.15 135 / 0.1);
+  --ok: oklch(0.52 0.14 155);
+  --warn: oklch(0.58 0.14 70);
+  --danger: oklch(0.55 0.2 25);
+  --info: oklch(0.5 0.13 235);
+  --ring: oklch(0.5 0.15 135 / 0.5);
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-fg: var(--fg);
+  --color-fg-muted: var(--fg-muted);
+  --color-fg-subtle: var(--fg-subtle);
+  --color-signal: var(--signal);
+  --color-signal-fg: var(--signal-fg);
+  --color-signal-soft: var(--signal-soft);
+  --color-ok: var(--ok);
+  --color-warn: var(--warn);
+  --color-danger: var(--danger);
+  --color-info: var(--info);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+  --radius-control: 0.5rem;
+  --radius-panel: 0.875rem;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@layer base {
+  *,
+  ::before,
+  ::after {
+    border-color: var(--line);
   }
 }
 
+html {
+  background: var(--bg);
+}
+
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-sans), system-ui, sans-serif;
+  text-rendering: optimizeLegibility;
+}
+
+/* Faint engineering-paper grid, usable as `.bg-grid` */
+.bg-grid {
+  background-image:
+    linear-gradient(var(--line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--line) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: radial-gradient(ellipse at 50% 0%, #000 20%, transparent 70%);
+  opacity: 0.35;
+}
+
+/* In the base layer so component utilities (e.g. outline-none on a wrapped input) can override. */
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+}
+
+::selection {
+  background: var(--signal);
+  color: var(--signal-fg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
 }
