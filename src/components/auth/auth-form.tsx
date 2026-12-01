@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { signIn, signInDemo, signUp } from "@/app/(auth)/actions";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -15,6 +15,12 @@ export function AuthForm({ mode, next }: { mode: "sign-in" | "sign-up"; next?: s
   const [state, action] = useActionState(mode === "sign-in" ? signIn : signUp, initial);
   const [demoState, demoAction] = useActionState(signInDemo, initial);
   const signingIn = mode === "sign-in";
+  // On the sign-in form, a build that carries a demo account opens with it filled in. Nothing is signed in until the button is pressed.
+  const demoEmail = signingIn ? process.env.NEXT_PUBLIC_DEMO_EMAIL : undefined;
+  const demoPassword = signingIn ? process.env.NEXT_PUBLIC_DEMO_PASSWORD : undefined;
+  const filled = Boolean(demoEmail && demoPassword);
+  const [email, setEmail] = useState(demoEmail && demoPassword ? demoEmail : "");
+  const [password, setPassword] = useState(demoPassword && demoEmail ? demoPassword : "");
 
   if (state.sentTo) {
     return (
@@ -30,12 +36,18 @@ export function AuthForm({ mode, next }: { mode: "sign-in" | "sign-up"; next?: s
   return (
     <div className="grid gap-5">
       <form action={action} className="grid gap-4" noValidate>
+        {filled && email === demoEmail && password === demoPassword && (
+          <p className="rounded-panel border border-line-strong bg-surface px-3.5 py-3 text-[13px] leading-relaxed text-fg-muted">
+            <span className="font-medium text-fg">Demo account filled in.</span> Press Sign in to explore three workspaces of sample traffic, or use your own account instead.
+          </p>
+        )}
         {next && <input type="hidden" name="next" value={next} />}
         <Field id="email" label="Email" error={state.errors?.email}>
           <Input
             id="email"
             name="email"
-            defaultValue={state.email}
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
             type="email"
             autoComplete="email"
             inputMode="email"
@@ -54,6 +66,8 @@ export function AuthForm({ mode, next }: { mode: "sign-in" | "sign-up"; next?: s
           <PasswordInput
             id="password"
             name="password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
             autoComplete={signingIn ? "current-password" : "new-password"}
             invalid={Boolean(state.errors?.password)}
             aria-describedby={state.errors?.password ? "password-error" : signingIn ? undefined : "password-hint"}
